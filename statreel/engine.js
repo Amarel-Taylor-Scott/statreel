@@ -122,6 +122,17 @@ function fontStr(role, px, o = {}) {
   const w = o.w || (role === 'display' ? (F.display_weight || 600) : (F.body_weight || 400));
   return (o.i ? 'italic ' : '') + w + ' ' + px + 'px "' + fam + '", ' + fb;
 }
+/* Type sizes are written for a 1080-wide design. The absolute floors and caps
+ * below them were sanity bounds for odd window shapes, but they also capped a
+ * 1440p or 4K render at 1080p type — the layout shrank as the resolution grew.
+ * clampPx scales those bounds with the frame, so a bigger render is the same
+ * picture with more pixels in it. */
+const DESIGN = 1080;
+const clampPx = (v, lo, hi) => {
+  const s = BASE / DESIGN;
+  return clamp(v, lo * s, hi * s);
+};
+
 const margins = () => ({ x: Math.max(34, W * 0.075), top: H * 0.10, bot: H * 0.12 });
 const upperIf = (s) => F.title_case === 'upper' ? String(s).toUpperCase() : String(s);
 const seriesCol = (i) => P.series[i % P.series.length];
@@ -340,7 +351,7 @@ function hline(x2, r, y, col, label, o = {}) {
   x2.beginPath(); x2.moveTo(r.x, y); x2.lineTo(r.x + r.w, y); x2.stroke();
   x2.setLineDash([]);
   if (label) {
-    const px = clamp(BASE * 0.021, 11, 24);
+    const px = clampPx(BASE * 0.021, 11, 24);
     x2.textBaseline = 'alphabetic';
     x2.letterSpacing = (px * 0.08) + 'px';
     x2.font = fontStr('body', px, { w: 700 });
@@ -400,18 +411,18 @@ function buildLayouts() {
     });
     const y0 = H * 0.40 - tFit.h / 2;
     lay.title = {
-      kick, kickPx: clamp(BASE * 0.026, 13, 30),
+      kick, kickPx: clampPx(BASE * 0.026, 13, 30),
       fit: tFit, y0, tokens: toTokens(tFit, W / 2, y0),
       font: fontStr('display', tFit.px),
       barY: y0 + tFit.h + BASE * 0.045,
       blurb: fitBlock(x2, SPEC.blurb, {
-        maxW: maxW * 0.90, maxH: H * 0.14, maxPx: clamp(BASE * 0.024, 12, 27),
+        maxW: maxW * 0.90, maxH: H * 0.14, maxPx: clampPx(BASE * 0.024, 12, 27),
         font: (px) => fontStr('body', px, { w: 400 }), lh: 1.5,
       }),
-      subPx: clamp(BASE * 0.023, 12, 26),
+      subPx: clampPx(BASE * 0.023, 12, 26),
     };
     if (SPEC.source) {
-      const sPx = clamp(BASE * 0.017, 11, 20);
+      const sPx = clampPx(BASE * 0.017, 11, 20);
       x2.letterSpacing = (sPx * 0.08) + 'px'; x2.font = fontStr('body', sPx, { w: 500 });
       lay.title.source = { text: SPEC.source, px: sPx, w: x2.measureText(SPEC.source).width };
     }
@@ -419,7 +430,7 @@ function buildLayouts() {
 
   // Viz header
   {
-    let hPx = clamp(BASE * 0.023, 12, 28);
+    let hPx = clampPx(BASE * 0.023, 12, 28);
     const full = upperIf(SPEC.title);
     const fits = (px) => {
       x2.letterSpacing = (px * 0.14) + 'px';
@@ -432,7 +443,7 @@ function buildLayouts() {
     if (ht !== full) ht = ht.trimEnd() + '…';
     lay.header = { text: ht, px: hPx, w: x2.measureText(ht).width, y: H * 0.088 };
     if (SPEC.source) {
-      const sPx = clamp(BASE * 0.0150, 10, 18);
+      const sPx = clampPx(BASE * 0.0150, 10, 18);
       x2.letterSpacing = (sPx * 0.06) + 'px'; x2.font = fontStr('body', sPx, { w: 500 });
       lay.srcLine = { text: SPEC.source, px: sPx, w: x2.measureText(SPEC.source).width };
     }
@@ -441,18 +452,18 @@ function buildLayouts() {
   // Outro: takeaway + the three numbers the run produced
   {
     const rows = (SPEC.stats && SPEC.stats.rows) || [];
-    const rowPx = clamp(BASE * 0.028, 13, 32);
+    const rowPx = clampPx(BASE * 0.028, 13, 32);
     const rowH = rowPx * 2.35;
     const tFit = fitBlock(x2, SPEC.takeaway, {
       maxW: maxW * 0.94, maxH: H * 0.24, maxPx: BASE * 0.060,
       font: (px) => fontStr('display', px), lh: 1.26,
     });
-    const notePx = clamp(BASE * 0.021, 11, 23);
+    const notePx = clampPx(BASE * 0.021, 11, 23);
     const noteFit = (SPEC.stats && SPEC.stats.note) ? fitBlock(x2, SPEC.stats.note, {
       maxW: maxW * 0.90, maxH: H * 0.09, maxPx: notePx,
       font: (px) => fontStr('body', px, { w: 500 }), lh: 1.42,
     }) : null;
-    const ctaPx = clamp(BASE * 0.026, 13, 30);
+    const ctaPx = clampPx(BASE * 0.026, 13, 30);
     const statsH = rows.length * rowH;
     const noteH = noteFit ? noteFit.h + BASE * 0.024 : 0;
     const total = tFit.h + BASE * 0.06 + statsH + noteH + (SPEC.cta ? ctaPx * 3.2 : BASE * 0.03);
@@ -620,8 +631,8 @@ function drawReadout(x2, o) {
   const r = LAY.panel;
   const top = r.y + r.h + BASE * 0.035;
   const dec = o.dec === undefined ? TRUTH.dec : o.dec;
-  const estPx = clamp(BASE * 0.098, 30, 120);
-  const labPx = clamp(BASE * 0.022, 11, 25);
+  const estPx = clampPx(BASE * 0.098, 30, 120);
+  const labPx = clampPx(BASE * 0.022, 11, 25);
 
   x2.save();
   x2.textBaseline = 'alphabetic';
@@ -640,7 +651,7 @@ function drawReadout(x2, o) {
   x2.fillText(txt, r.x, ey);
 
   // Truth + error, right-aligned against the estimate.
-  const tPx = clamp(BASE * 0.024, 12, 27);
+  const tPx = clampPx(BASE * 0.024, 12, 27);
   x2.letterSpacing = '0px';
   x2.font = fontStr('body', tPx, { w: 600 });
   const tTxt = (o.truthLabel || TRUTH.label) + '  ' + fmtFix(o.truth === undefined ? TRUTH.value : o.truth, dec);
@@ -658,7 +669,7 @@ function drawReadout(x2, o) {
   }
 
   // Trial counter + progress.
-  const cPx = clamp(BASE * 0.023, 12, 26);
+  const cPx = clampPx(BASE * 0.023, 12, 26);
   const cTxt = fmtInt(o.n) + ' ' + (o.word || S.trial_word);
   x2.font = fontStr('body', cPx, { w: 500 });
   x2.fillStyle = P.dim;
@@ -858,7 +869,7 @@ function drawClt(x2, r, pr, intro) {
   x2.closePath();
   x2.fillStyle = rgba(R.hot, 0.14);
   x2.fill();
-  const lPx = clamp(BASE * 0.020, 11, 23);
+  const lPx = clampPx(BASE * 0.020, 11, 23);
   const capY = par.y + par.h + lPx * 1.35;
   line(x2, 'PARENT: ' + String(S.parent_label).toUpperCase(), capY, lPx, R.hot,
        { align: 'left', x: par.x, tracking: 0.12, w: 700, alpha: intro });
@@ -907,7 +918,7 @@ function drawMonty(x2, r, pr, intro) {
   const enc = S.demo[di];
   const car = Math.floor(enc / 9), pick = Math.floor(enc / 3) % 3, host = enc % 3;
   const dw = dr.w / 3.6, gap = (dr.w - dw * 3) / 2;
-  const dPx = clamp(BASE * 0.021, 11, 24);
+  const dPx = clampPx(BASE * 0.021, 11, 24);
   x2.save();
   x2.globalAlpha = intro;
   for (let d = 0; d < 3; d++) {
@@ -937,7 +948,7 @@ function drawMonty(x2, r, pr, intro) {
     }
   }
   line(x2, 'the car is shown to you — the player only sees the closed doors',
-       dr.y + dr.h + BASE * 0.004, clamp(BASE * 0.0175, 10, 20), P.dim,
+       dr.y + dr.h + BASE * 0.004, clampPx(BASE * 0.0175, 10, 20), P.dim,
        { align: 'left', x: dr.x, w: 500, alpha: intro * 0.8 });
   x2.restore();
 
@@ -965,7 +976,7 @@ function drawMonty(x2, r, pr, intro) {
   polyline(x2, swPts, seriesCol(0), Math.max(2.4, BASE * 0.0036), { alpha: intro, glow: true });
   polyline(x2, stayPts, seriesCol(1), Math.max(2.4, BASE * 0.0036), { alpha: intro });
 
-  const kPx = clamp(BASE * 0.022, 11, 25);
+  const kPx = clampPx(BASE * 0.022, 11, 25);
   if (swPts.length) {
     const h1 = swPts[swPts.length - 1], h2 = stayPts[stayPts.length - 1];
     line(x2, 'SWITCH ' + (sw * 100).toFixed(1) + '%', clamp(h1[1] - kPx * 0.6, ch.y + kPx, ch.y + ch.h),
@@ -1032,7 +1043,7 @@ function drawWalk(x2, r, pr, intro) {
   polyline(x2, up, R.good, Math.max(2.2, BASE * 0.0030), { alpha: intro * 0.95, dash: [11, 7] });
   polyline(x2, dn, R.good, Math.max(2.2, BASE * 0.0030), { alpha: intro * 0.95, dash: [11, 7] });
   line(x2, '± √n  (one standard deviation)', ch.y + BASE * 0.026,
-       clamp(BASE * 0.020, 11, 23), R.good,
+       clampPx(BASE * 0.020, 11, 23), R.good,
        { align: 'right', x: ch.x + ch.w, w: 700, alpha: intro });
 
   // RMS readout comes from ALL walkers, not just the drawn ones.
@@ -1048,7 +1059,7 @@ function drawWalk(x2, r, pr, intro) {
       theory: S.hist_normal, theoryCol: P.accent, theoryAlpha: intro * a,
     });
     chartFrame(x2, hr, { rows: 1 });
-    line(x2, 'FINAL POSITIONS', hr.y - BASE * 0.008, clamp(BASE * 0.019, 10, 22), P.dim,
+    line(x2, 'FINAL POSITIONS', hr.y - BASE * 0.008, clampPx(BASE * 0.019, 10, 22), P.dim,
          { align: 'left', x: hr.x, tracking: 0.16, w: 600, alpha: intro * a });
   }
 
@@ -1123,7 +1134,7 @@ function drawLln(x2, r, pr, intro) {
     x2.beginPath(); x2.arc(head[0], head[1], Math.max(3, BASE * 0.005), 0, TAU); x2.fill();
     x2.restore();
   }
-  line(x2, '±2/√n', ch.y + ch.h - BASE * 0.012, clamp(BASE * 0.019, 10, 22), R.cool,
+  line(x2, '±2/√n', ch.y + ch.h - BASE * 0.012, clampPx(BASE * 0.019, 10, 22), R.cool,
        { align: 'left', x: ch.x + BASE * 0.01, w: 600, alpha: intro * 0.8 });
 
   drawReadout(x2, { value: pr.n ? cur : 0, u: pr.u, n: pr.n, label: 'running proportion' });
@@ -1161,7 +1172,7 @@ function drawBirthday(x2, r, pr, intro) {
     x2.shadowBlur = 0;
   });
   x2.restore();
-  const lPx = clamp(BASE * 0.020, 11, 23);
+  const lPx = clampPx(BASE * 0.020, 11, 23);
   line(x2, 'GROUP OF ' + k + (dupes.size ? '  ·  SHARED BIRTHDAY' : '  ·  ALL DIFFERENT'),
        gr.y + gr.h + lPx * 0.6, lPx, dupes.size ? R.good : P.dim,
        { align: 'left', x: gr.x, tracking: 0.12, w: 700, alpha: intro });
@@ -1195,11 +1206,11 @@ function drawBirthday(x2, r, pr, intro) {
     x2.fillStyle = P.accent2;
     x2.beginPath(); x2.arc(xFor(23), yFor(S.mark_p), Math.max(3.5, BASE * 0.0055), 0, TAU); x2.fill();
     line(x2, 'k = 23  →  ' + (S.mark_p * 100).toFixed(1) + '%', ch.y + BASE * 0.028,
-         clamp(BASE * 0.021, 11, 24), P.accent2,
+         clampPx(BASE * 0.021, 11, 24), P.accent2,
          { align: 'left', x: Math.min(xFor(23) + BASE * 0.012, ch.x + ch.w * 0.55), w: 700, alpha: intro * a });
     x2.restore();
   }
-  const legPx = clamp(BASE * 0.019, 10, 22);
+  const legPx = clampPx(BASE * 0.019, 10, 22);
   line(x2, 'exact', ch.y + legPx * 1.4, legPx, R.good,
        { align: 'left', x: ch.x, w: 600, alpha: intro * 0.85 });
   line(x2, 'simulated', ch.y + legPx * 1.4, legPx, P.accent,
@@ -1243,7 +1254,7 @@ function drawBuffon(x2, r, pr, intro) {
   }
   x2.restore();
 
-  const lPx = clamp(BASE * 0.019, 10, 22);
+  const lPx = clampPx(BASE * 0.019, 10, 22);
   const legY = bd.y + bd.h + lPx * 1.6;
   line(x2, 'CROSSING', legY, lPx, R.good,
        { align: 'left', x: bd.x, tracking: 0.14, w: 700, alpha: intro });
