@@ -1,0 +1,14 @@
+{
+  "title": "Dropping needles to measure pi",
+  "scene": "buffon",
+  "kicker": "GEOMETRIC PROBABILITY",
+  "params": {
+    "needles": 6000,
+    "length": 0.8,
+    "spacing": 1.0,
+    "draw": 480
+  },
+  "takeaway": "Drop enough needles across ruled lines and the crossing rate hands you pi, from nothing but counting.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 converges to pi = 3.14159"
+}

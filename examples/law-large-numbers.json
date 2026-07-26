@@ -1,0 +1,13 @@
+{
+  "title": "The law of large numbers, watched live",
+  "scene": "law_large_numbers",
+  "kicker": "CONVERGENCE",
+  "params": {
+    "p": 0.5,
+    "trials": 50000,
+    "draw": 96
+  },
+  "takeaway": "The average converges \u2014 but the error only shrinks like 1/sqrt(n), slowly enough to fool anyone in a hurry.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 converges to the coin's p"
+}

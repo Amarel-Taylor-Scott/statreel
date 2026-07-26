@@ -1,0 +1,13 @@
+{
+  "title": "Bias the pegs and the whole hill slides",
+  "scene": "galton",
+  "kicker": "BIASED BINOMIAL",
+  "params": {
+    "rows": 14,
+    "balls": 600,
+    "p": 0.65
+  },
+  "takeaway": "A 65/35 bounce still gives a bell \u2014 just centred at rows \u00d7 p instead of the middle.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 mean bin = rows \u00d7 p"
+}

@@ -1,0 +1,14 @@
+{
+  "title": "Two humps in, one bell out",
+  "scene": "clt",
+  "kicker": "CENTRAL LIMIT THEOREM",
+  "params": {
+    "parent": "bimodal",
+    "n": 16,
+    "trials": 2400,
+    "bins": 28
+  },
+  "takeaway": "A parent with two peaks still produces normal sample means. That is what makes the theorem worth its name.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 standard error = sigma / sqrt(n)"
+}

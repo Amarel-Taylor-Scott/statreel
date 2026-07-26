@@ -1,0 +1,11 @@
+{
+  "title": "Switching really does double your odds",
+  "scene": "monty_hall",
+  "kicker": "CONDITIONAL PROBABILITY",
+  "params": {
+    "trials": 1200
+  },
+  "takeaway": "Both strategies played on the same games: staying wins 1 in 3, switching wins 2 in 3. The host's knowledge is the whole trick.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 stay 1/3, switch 2/3"
+}

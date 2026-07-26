@@ -1,0 +1,12 @@
+{
+  "title": "23 people, even odds of a shared birthday",
+  "scene": "birthday",
+  "kicker": "THE BIRTHDAY PROBLEM",
+  "params": {
+    "k_max": 60,
+    "groups": 400
+  },
+  "takeaway": "It takes only 23 people for a shared birthday to be more likely than not. Pairs grow quadratically; intuition does not.",
+  "cta": "follow for more probability",
+  "source": "live simulation vs the exact analytic curve"
+}

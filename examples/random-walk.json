@@ -1,0 +1,14 @@
+{
+  "title": "A random walk spreads like the square root of time",
+  "scene": "random_walk",
+  "kicker": "DIFFUSION",
+  "params": {
+    "walkers": 400,
+    "steps": 160,
+    "p": 0.5,
+    "draw": 140
+  },
+  "takeaway": "Random walkers do not go nowhere \u2014 they fan out like sqrt(n). That square root is why diffusion is so slow.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 RMS displacement = sqrt(n)"
+}

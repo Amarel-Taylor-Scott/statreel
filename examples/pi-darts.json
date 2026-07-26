@@ -1,0 +1,12 @@
+{
+  "title": "Finding pi by throwing darts",
+  "scene": "monte_carlo_pi",
+  "kicker": "MONTE CARLO",
+  "params": {
+    "trials": 60000,
+    "draw": 1100
+  },
+  "takeaway": "No geometry, just counting: 4 \u00d7 the fraction of darts inside the quarter circle converges on pi.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 converges to pi = 3.14159"
+}

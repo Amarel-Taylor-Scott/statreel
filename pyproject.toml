@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "statreel"
+version = "0.1.0"
+description = "Seeded probability-simulation reels (Galton board, Monte Carlo pi, CLT, Monty Hall, random walks, Buffon's needle): one self-contained HTML in the browser, social-ready MP4 out of the recorder"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Amarel Taylor-Scott" }]
+keywords = ["probability", "statistics", "simulation", "monte-carlo", "visualization", "video", "canvas", "social-media", "reels", "education"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Scientific/Engineering :: Visualization",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Education",
+]
+
+[project.optional-dependencies]
+record = ["playwright>=1.40"]
+
+[project.scripts]
+statreel = "statreel.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["statreel*"]
+
+[tool.setuptools.package-data]
+statreel = ["engine.js", "template.html"]

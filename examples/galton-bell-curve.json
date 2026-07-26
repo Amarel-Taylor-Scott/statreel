@@ -1,0 +1,13 @@
+{
+  "title": "Randomness builds the bell curve",
+  "scene": "galton",
+  "kicker": "BINOMIAL \u2192 NORMAL",
+  "params": {
+    "rows": 14,
+    "balls": 600,
+    "p": 0.5
+  },
+  "takeaway": "Every ball is a coin flip stack. Do it 600 times and the binomial shape appears \u2014 the normal curve in disguise.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 mean bin = rows \u00d7 p"
+}

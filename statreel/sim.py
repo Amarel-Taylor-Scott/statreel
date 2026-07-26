@@ -158,9 +158,13 @@ def monte_carlo_pi(rng: Rng, trials: int = 20000, draw: int = 900,
                    curve_points: int = 220) -> dict:
     """Darts uniform in the unit square; 4 x (fraction inside the quarter
     circle) estimates pi because that quarter circle has area pi/4."""
-    stride = max(1, trials // draw)
+    # Displayed darts are sampled on a LOG schedule, not a fixed stride: the
+    # reel's clock is logarithmic (all the interesting convergence is in the
+    # first percent), and a strided sample would leave the square empty for
+    # half the video. Darts are iid, so either sample is an unbiased picture.
+    show_at = set(log_spaced(trials, draw))
     marks = set(log_spaced(trials, curve_points))
-    pts: list[float] = []          # flat [x, y, inside, ...]
+    pts: list[float] = []          # flat [trial_index, x, y, inside, ...]
     curve_n: list[int] = []
     curve_est: list[float] = []
     inside = 0
@@ -169,8 +173,8 @@ def monte_carlo_pi(rng: Rng, trials: int = 20000, draw: int = 900,
         y = rng.random()
         ins = 1 if x * x + y * y <= 1.0 else 0
         inside += ins
-        if i % stride == 0 and len(pts) < draw * 3:
-            pts.extend((r4(x), r4(y), ins))
+        if (i + 1) in show_at and len(pts) < draw * 4:
+            pts.extend((i + 1, r4(x), r4(y), ins))
         n = i + 1
         if n in marks:
             curve_n.append(n)
@@ -181,7 +185,7 @@ def monte_carlo_pi(rng: Rng, trials: int = 20000, draw: int = 900,
         "params": {"trials": trials, "draw": draw},
         "trials": trials,
         "trial_word": "darts",
-        "points": pts, "stride": stride, "n_drawn": len(pts) // 3,
+        "points": pts, "n_drawn": len(pts) // 4,
         "curve_n": curve_n, "curve_est": curve_est,
         "inside": inside,
         "curve_lo": min(curve_est), "curve_hi": max(curve_est),
@@ -247,9 +251,10 @@ def clt(rng: Rng, parent: str = "exponential", n: int = 12, trials: int = 2000,
         means.append(total / n)
 
     sent = _r4list(means)                       # exactly what the engine sees
+    lo4, binw4 = r4(lo), r4(binw)               # ...and the edges it will use
     counts = [0] * bins
     for m in sent:
-        b = int((m - lo) / binw)
+        b = int((m - lo4) / binw4)
         if 0 <= b < bins:
             counts[b] += 1
     mean_obs, sd_obs, skew_obs = moments(means)
@@ -263,7 +268,7 @@ def clt(rng: Rng, parent: str = "exponential", n: int = 12, trials: int = 2000,
         "params": {"parent": parent, "n": n, "trials": trials, "bins": bins},
         "trials": trials,
         "trial_word": "samples",
-        "n": n, "bins": bins, "lo": r4(lo), "hi": r4(hi), "binw": r4(binw),
+        "n": n, "bins": bins, "lo": lo4, "hi": r4(hi), "binw": binw4,
         "means": sent,
         "counts": counts,
         "normal": _r4list(normal),
@@ -473,7 +478,7 @@ def birthday(rng: Rng, k_max: int = 60, groups: int = 240, days: int = 365,
         "emp": _r4list(emp), "exact": _r4list(exact),
         "show": show,
         "mark_k": 23, "mark_p": r4(k23),
-        "truth": {"label": "exact P(k)", "value": r4(k23), "dec": 4},
+        "truth": {"label": f"exact P({k_max})", "value": r4(exact[-1]), "dec": 4},
         "final": {"estimate": r4(emp[-1]), "error": r4(err[-1]),
                   "max_error": r4(max(err))},
     }
@@ -494,8 +499,8 @@ def buffon(rng: Rng, needles: int = 4000, length: float = 0.8, spacing: float = 
     span = bands * spacing
     half = 0.5 * length
     hits = 0
-    stride = max(1, needles // draw)
-    shown: list[float] = []                # flat [x, y, angle, crossed, ...]
+    show_at = set(log_spaced(needles, draw))   # log schedule — see monte_carlo_pi
+    shown: list[float] = []                # flat [index, x, y, angle, crossed, ...]
     curve_n: list[int] = []
     curve_est: list[float] = []
     for i in range(needles):
@@ -504,8 +509,8 @@ def buffon(rng: Rng, needles: int = 4000, length: float = 0.8, spacing: float = 
         h = half * math.sin(ang)
         crossed = 1 if math.floor((y - h) / spacing) != math.floor((y + h) / spacing) else 0
         hits += crossed
-        if i % stride == 0 and len(shown) < draw * 4:
-            shown.extend((r4(place.random()), r4(y), r4(ang), crossed))
+        if (i + 1) in show_at and len(shown) < draw * 5:
+            shown.extend((i + 1, r4(place.random()), r4(y), r4(ang), crossed))
         n = i + 1
         if n in marks:
             curve_n.append(n)
@@ -518,7 +523,7 @@ def buffon(rng: Rng, needles: int = 4000, length: float = 0.8, spacing: float = 
         "trials": needles,
         "trial_word": "needles",
         "length": r4(length), "spacing": r4(spacing), "bands": bands, "span": r4(span),
-        "needles_drawn": len(shown) // 4, "stride": stride, "shown": shown,
+        "needles_drawn": len(shown) // 5, "shown": shown,
         "curve_n": curve_n, "curve_est": curve_est,
         "crossings": hits,
         "p_cross": r4(2 * length / (PI * spacing)),

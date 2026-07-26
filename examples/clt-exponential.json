@@ -1,0 +1,14 @@
+{
+  "title": "Averages go normal no matter the parent",
+  "scene": "clt",
+  "kicker": "CENTRAL LIMIT THEOREM",
+  "params": {
+    "parent": "exponential",
+    "n": 12,
+    "trials": 2400,
+    "bins": 28
+  },
+  "takeaway": "The parent is lopsided and nothing like a bell. Average twelve draws from it and the bell appears anyway.",
+  "cta": "follow for more probability",
+  "source": "live simulation \u2014 standard error = sigma / sqrt(n)"
+}
