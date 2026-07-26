@@ -316,10 +316,17 @@ function polyline(x2, pts, col, lw, o = {}) {
   x2.lineJoin = 'round'; x2.lineCap = 'round';
   if (o.dash) x2.setLineDash(o.dash);
   if (o.alpha !== undefined) x2.globalAlpha = o.alpha;
-  if (o.glow && BG.glow) { x2.shadowColor = col; x2.shadowBlur = lw * 3; }
   x2.beginPath();
   x2.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) x2.lineTo(pts[i][0], pts[i][1]);
+  // Two faint wide passes instead of shadowBlur: canvas blurs the whole path,
+  // which costs tens of milliseconds on a several-hundred-point curve.
+  if (o.glow && BG.glow) {
+    const base = x2.lineWidth, a0 = x2.globalAlpha;
+    x2.lineWidth = base * 3.2; x2.globalAlpha = a0 * 0.10; x2.stroke();
+    x2.lineWidth = base * 1.9; x2.globalAlpha = a0 * 0.16; x2.stroke();
+    x2.lineWidth = base; x2.globalAlpha = a0;
+  }
   x2.stroke();
   x2.restore();
 }
@@ -685,13 +692,15 @@ function drawGalton(x2, r, pr, intro) {
   x2.save();
   x2.globalAlpha = intro * 0.45;
   x2.fillStyle = P.dim;
+  x2.beginPath();                       // every peg in one path, one fill
   for (let row = 0; row < rows; row++) {
     for (let k = 0; k <= row; k++) {
-      x2.beginPath();
-      x2.arc(pegX(row, k), pegY(row), pegR, 0, TAU);
-      x2.fill();
+      const px_ = pegX(row, k), py_ = pegY(row);
+      x2.moveTo(px_ + pegR, py_);
+      x2.arc(px_, py_, pegR, 0, TAU);
     }
   }
+  x2.fill();
   x2.restore();
 
   // Landed counts (a ball is counted once its flight is over).
@@ -991,23 +1000,31 @@ function drawWalk(x2, r, pr, intro) {
   }
   polyline(x2, mid, P.dim, Math.max(1.2, BASE * 0.0018), { alpha: intro * 0.45, dash: [6, 6] });
 
+  // One path per colour, not one per walker: 140 separate strokes cost ~40 ms
+  // a frame at 1080p and the picture is identical.
   x2.save();
   x2.globalAlpha = intro * 0.55;
-  const lw = Math.max(1, BASE * 0.0013);
-  for (let w = 0; w < tracks.length; w++) {
-    const tr = tracks[w];
-    const pts = [];
-    for (let i = 0; i < marks.length; i++) {
-      if (marks[i] > sNow) {
-        if (i > 0) {
-          const t = (sNow - marks[i - 1]) / (marks[i] - marks[i - 1]);
-          pts.push([xFor(sNow), yFor(lerp(tr[i - 1], tr[i], t))]);
+  x2.lineWidth = Math.max(1, BASE * 0.0013);
+  x2.lineJoin = 'round'; x2.lineCap = 'round';
+  for (let ci = 0; ci < 4; ci++) {
+    x2.strokeStyle = seriesCol(ci);
+    x2.beginPath();
+    for (let w = ci; w < tracks.length; w += 4) {
+      const tr = tracks[w];
+      let started = false;
+      for (let i = 0; i < marks.length; i++) {
+        if (marks[i] > sNow) {
+          if (i > 0) {
+            const t = (sNow - marks[i - 1]) / (marks[i] - marks[i - 1]);
+            x2.lineTo(xFor(sNow), yFor(lerp(tr[i - 1], tr[i], t)));
+          }
+          break;
         }
-        break;
+        const X = xFor(marks[i]), Y = yFor(tr[i]);
+        if (!started) { x2.moveTo(X, Y); started = true; } else x2.lineTo(X, Y);
       }
-      pts.push([xFor(marks[i]), yFor(tr[i])]);
     }
-    polyline(x2, pts, seriesCol(w % 4), lw, { alpha: 1 });
+    x2.stroke();
   }
   x2.restore();
 
@@ -1115,7 +1132,8 @@ function drawLln(x2, r, pr, intro) {
 /* ---- birthday problem ------------------------------------------------ */
 function drawBirthday(x2, r, pr, intro) {
   const kMax = S.k_max;
-  const k = Math.max(1, Math.min(kMax, Math.ceil(pr.u * kMax)));
+  const kf = clamp(pr.u) * kMax;                 // continuous, for the curve head
+  const k = Math.max(1, Math.min(kMax, Math.ceil(kf)));
   const groupH = r.h * 0.30;
   const gr = { x: r.x, y: r.y, w: r.w, h: groupH };
   const ch = { x: r.x, y: r.y + groupH + BASE * 0.05, w: r.w, h: r.h - groupH - BASE * 0.05 };
@@ -1156,6 +1174,13 @@ function drawBirthday(x2, r, pr, intro) {
   const ex = [], em = [];
   for (let i = 0; i < kMax; i++) ex.push([xFor(i + 1), yFor(S.exact[i])]);
   for (let i = 0; i < k; i++) em.push([xFor(i + 1), yFor(S.emp[i])]);
+  // Partial last segment: without it the curve grew one whole step at a time.
+  if (k >= 1 && k < kMax) {
+    const fr = clamp(kf - (k - 1));
+    if (fr > 0) {
+      em.push([xFor(k + fr), yFor(lerp(S.emp[k - 1], S.emp[k], fr))]);
+    }
+  }
   polyline(x2, ex, R.good, Math.max(2, BASE * 0.003), { alpha: intro * 0.85, dash: [9, 7] });
   polyline(x2, em, P.accent, Math.max(2.6, BASE * 0.004), { alpha: intro, glow: true });
 
@@ -1304,60 +1329,89 @@ function drawBg(t) {
   ctx.restore();
 }
 
-/* ---------------------------------------------------------------- post fx */
-let grainTiles = [], grainSeq = [], scanPat = null;
+/* ---------------------------------------------------------------- post fx
+ * Post-processing used to cost 30-55 ms of every frame: ~60 tiled drawImages
+ * for the grain (in `overlay` mode, i.e. a full-frame per-pixel blend each),
+ * a pattern fill for the scanlines and a fresh radial gradient for the
+ * vignette. All of it is static except the grain's offset, so it is baked once
+ * per resize into two device-resolution layers and blitted twice per frame.
+ */
+let grainLayers = [], grainSeq = [], staticOverlay = null;
+const GRAIN_PAD = 256;
+
 function initPost() {
-  grainTiles = []; grainSeq = [];
+  const dw = Math.max(1, Math.round(W * DPR)), dh = Math.max(1, Math.round(H * DPR));
+  grainLayers = []; grainSeq = [];
   const r = rngFor('grain');
-  for (let k = 0; k < 3; k++) {
-    const c = document.createElement('canvas');
-    c.width = 192; c.height = 192;
-    const x2 = c.getContext('2d');
-    const id = x2.createImageData(192, 192);
-    for (let i = 0; i < id.data.length; i += 4) {
-      const v = (r.f() * 255) | 0;
-      id.data[i] = v; id.data[i + 1] = v; id.data[i + 2] = v; id.data[i + 3] = 255;
+  if ((BG.grain || 0) > 0.001) {
+    // One 256px noise tile per layer, pre-tiled into a frame-sized canvas with
+    // a margin, so the per-frame offset still animates it with ONE drawImage.
+    for (let k = 0; k < 3; k++) {
+      const tile = document.createElement('canvas');
+      tile.width = 256; tile.height = 256;
+      const tx = tile.getContext('2d');
+      const id = tx.createImageData(256, 256);
+      for (let i = 0; i < id.data.length; i += 4) {
+        const v = (r.f() * 255) | 0;
+        id.data[i] = v; id.data[i + 1] = v; id.data[i + 2] = v; id.data[i + 3] = 255;
+      }
+      tx.putImageData(id, 0, 0);
+      const layer = document.createElement('canvas');
+      layer.width = dw + GRAIN_PAD; layer.height = dh + GRAIN_PAD;
+      const lx = layer.getContext('2d');
+      for (let y = 0; y < layer.height; y += 256) {
+        for (let x = 0; x < layer.width; x += 256) lx.drawImage(tile, x, y);
+      }
+      grainLayers.push(layer);
     }
-    x2.putImageData(id, 0, 0);
-    grainTiles.push(c);
+    for (let i = 0; i < 64; i++) grainSeq.push([r.i(0, GRAIN_PAD - 1), r.i(0, GRAIN_PAD - 1), r.i(0, 2)]);
   }
-  for (let i = 0; i < 64; i++) grainSeq.push([r.i(0, 191), r.i(0, 191), r.i(0, 2)]);
-  scanPat = null;
-  if (BG.scanlines) {
-    scanPat = document.createElement('canvas');
-    scanPat.width = 4; scanPat.height = 3;
-    const x2 = scanPat.getContext('2d');
-    x2.fillStyle = 'rgba(0,0,0,1)';
-    x2.fillRect(0, 2, 4, 1);
+
+  // Scanlines + vignette never change: bake both into one layer, alpha included.
+  staticOverlay = null;
+  const vig = BG.vignette || 0;
+  if (BG.scanlines || vig > 0.005) {
+    const c = document.createElement('canvas');
+    c.width = dw; c.height = dh;
+    const x2 = c.getContext('2d');
+    if (BG.scanlines) {
+      const pat = document.createElement('canvas');
+      pat.width = 4; pat.height = 3;
+      const px = pat.getContext('2d');
+      px.fillStyle = 'rgba(0,0,0,1)';
+      px.fillRect(0, 2, 4, 1);
+      x2.globalAlpha = BG.scanlines;
+      x2.fillStyle = x2.createPattern(pat, 'repeat');
+      x2.fillRect(0, 0, dw, dh);
+      x2.globalAlpha = 1;
+    }
+    if (vig > 0.005) {
+      const dark = P.mode !== 'light';
+      const base = Math.min(dw, dh);
+      const g = x2.createRadialGradient(dw / 2, dh / 2, base * 0.35,
+                                        dw / 2, dh / 2, Math.max(dw, dh) * 0.75);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, dark ? `rgba(0,0,6,${vig})` : `rgba(46,32,14,${vig})`);
+      x2.fillStyle = g; x2.fillRect(0, 0, dw, dh);
+    }
+    staticOverlay = c;
   }
 }
 
 function drawPost(t) {
   const grain = BG.grain || 0;
-  if (grain > 0.001) {
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);          // layers are device-resolution
+  if (grain > 0.001 && grainLayers.length) {
     const [ox, oy, ti] = grainSeq[Math.floor(t * 24) % grainSeq.length];
-    ctx.save();
     ctx.globalAlpha = grain;
     ctx.globalCompositeOperation = 'overlay';
-    const tile = grainTiles[ti];
-    for (let y = -oy; y < H; y += 192) for (let x = -ox; x < W; x += 192) ctx.drawImage(tile, x, y);
-    ctx.restore();
+    ctx.drawImage(grainLayers[ti], -ox, -oy);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
   }
-  if (scanPat && BG.scanlines) {
-    ctx.save();
-    ctx.globalAlpha = BG.scanlines;
-    ctx.fillStyle = ctx.createPattern(scanPat, 'repeat');
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-  }
-  const v = BG.vignette || 0;
-  if (v > 0.005) {
-    const dark = P.mode !== 'light';
-    const g = ctx.createRadialGradient(W / 2, H / 2, BASE * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, dark ? `rgba(0,0,6,${v})` : `rgba(46,32,14,${v})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  }
+  if (staticOverlay) ctx.drawImage(staticOverlay, 0, 0);
+  ctx.restore();
 }
 
 /* ---------------------------------------------------------------- audio */
@@ -1542,6 +1596,14 @@ function stopAudio() {
 
 /* ---------------------------------------------------------------- frame */
 function renderSection(fn, tLocal, alpha) {
+  // Opaque section: draw straight to the stage. The offscreen layer only earns
+  // its full-frame clear + composite during the two crossfades.
+  if (alpha >= 0.999) {
+    ctx.save();
+    fn(ctx, tLocal);
+    ctx.restore();
+    return;
+  }
   const x2 = L.x;
   x2.save();
   x2.setTransform(DPR, 0, 0, DPR, 0, 0);

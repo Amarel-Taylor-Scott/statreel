@@ -210,6 +210,63 @@ def transcode(ff, webm, mp4, fps):
     return r.returncode == 0, r.stderr
 
 
+def smoothness(ff, path, fps):
+    """How much each frame actually differs from the one before it.
+
+    mpdecimate is not enough here: film grain changes every frame, so a reel
+    that steps its motion still looks "all-unique" to it. This decodes the
+    finished file small and grey and measures the real frame-to-frame delta.
+
+    The two numbers that matter:
+      dup_pct   frames identical to their predecessor — an actual stutter
+      held_pct  frames moving less than a fifth of this reel's own median
+                (a deliberate hold on a card counts here too, so read it
+                together with longest_hold_s)
+    """
+    W, H = 160, 284
+    proc = subprocess.run(
+        [ff, "-v", "error", "-i", str(path), "-vf", f"scale={W}:{H}",
+         "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+        capture_output=True)
+    buf = proc.stdout
+    n = len(buf) // (W * H)
+    if n < 3:
+        return None
+    step = 7                      # sampling every 7th pixel is plenty for a delta
+    idx = range(0, W * H, step)
+    diffs = []
+    prev = buf[0:W * H]
+    for i in range(1, n):
+        cur = buf[i * W * H:(i + 1) * W * H]
+        d = sum(abs(cur[j] - prev[j]) for j in idx)
+        diffs.append(d / len(idx))
+        prev = cur
+    ordered = sorted(diffs)
+    median = ordered[len(ordered) // 2]
+    thresh = median * 0.2
+    held = [d <= thresh for d in diffs]
+    dup = sum(1 for d in diffs if d == 0.0)
+    run = best = 0
+    for h in held:
+        run = run + 1 if h else 0
+        best = max(best, run)
+    return {"frames": n, "median_delta": median,
+            "p10": ordered[len(ordered) // 10], "p90": ordered[len(ordered) * 9 // 10],
+            "dup_pct": 100.0 * dup / len(diffs),
+            "held_pct": 100.0 * sum(held) / len(held),
+            "longest_hold_s": best / fps}
+
+
+def report_motion(ff, path, fps):
+    sm = smoothness(ff, path, fps)
+    if not sm:
+        return
+    print(f"   motion: {sm['frames']} frames @ {fps}fps · delta p10/med/p90 "
+          f"{sm['p10']:.2f}/{sm['median_delta']:.2f}/{sm['p90']:.2f} · "
+          f"{sm['dup_pct']:.1f}% duplicate · {sm['held_pct']:.1f}% held · "
+          f"longest hold {sm['longest_hold_s']:.2f}s")
+
+
 def probe(ff, path):
     info = subprocess.run([ff, "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
                           capture_output=True, text=True).stderr
@@ -262,7 +319,7 @@ def record_frames(pw, args, w, h, base, seconds, outdir):
     for i in range(total):
         data = page.evaluate(
             f"(function(){{window.__tick({dt});"
-            "return document.querySelector('canvas').toDataURL('image/jpeg',0.93);})()")
+            f"return document.querySelector('canvas').toDataURL('image/jpeg',{args.jpeg_quality});}})()")
         (frames_dir / f"f{i:05d}.jpg").write_bytes(base64.b64decode(data.split(",", 1)[1]))
         if i and i % 200 == 0:
             rate = i / (time.time() - t0)
@@ -347,7 +404,10 @@ def main(argv=None):
                     help="frames: offline frame-step + audio pass (default, judder-free) · av: realtime draft")
     ap.add_argument("--seconds", type=float, default=None, help="default: the reel's __DURATION__")
     ap.add_argument("--size", default="portrait", help=f"{list(SIZES)} or WxH (default portrait)")
-    ap.add_argument("--fps", type=int, default=30)
+    ap.add_argument("--fps", type=int, default=30,
+                    help="60 gives visibly smoother motion; frames mode makes it exact")
+    ap.add_argument("--jpeg-quality", type=float, default=0.95,
+                    help="frame transport quality 0..1 (frames mode)")
     ap.add_argument("--bitrate", type=int, default=12_000_000)
     ap.add_argument("--params", default="", help="extra URL params, e.g. 'seed=7&brand=X&music=0'")
     ap.add_argument("--out", default=None, help="output dir (default: next to the deck)")
@@ -382,6 +442,7 @@ def main(argv=None):
         if args.mode == "frames":
             final, ff, _seconds = record_frames(pw, args, w, h, base, args.seconds, outdir)
             print(f"✓ {final}\n   {probe(ff, final)}")
+            report_motion(ff, final, args.fps)
             return
 
         webm = record_av(pw, args, w, h, base, args.seconds)
@@ -398,6 +459,7 @@ def main(argv=None):
     if not args.keep_webm:
         webm.unlink()
     print(f"✓ {mp4}\n   {probe(ff, mp4)}")
+    report_motion(ff, mp4, args.fps)
 
 
 if __name__ == "__main__":

@@ -76,3 +76,35 @@ dots), clt (parent caption clear of the curve), monty (curves inside the 0.1–0
 window, door caption present), walk (envelope drawn ON TOP of the walkers), lln
 (funnel visible), birthday (legend clear of the rising curve), buffon (needles
 inset so they never spill onto the legend).
+
+## Performance conventions (added after profiling at 1080x1920)
+
+Frames-mode recording is CFR by construction, so these are about the browser
+experience AND about how long a batch takes to render. Measured mid-scene, per
+frame, at 1080x1920:
+
+- **Never put `shadowBlur` on a long path.** Canvas rasterises and blurs the
+  whole path: a 900-point curve cost ~70 ms a frame. Glow by stroking the same
+  path twice, wide and faint (3.2x width at 0.10 alpha, 1.9x at 0.16), then the
+  crisp line. Dots glow with two concentric low-alpha circles. Text may still
+  use it — small area, cards only.
+- **Post-processing is baked, not rebuilt.** Grain was ~60 tiled `drawImage`
+  calls in `overlay` mode every frame and the vignette a fresh full-frame
+  gradient: 30-55 ms a frame together. Both are static, so `initPost` bakes
+  them into device-resolution layers (grain gets a 256px margin so the
+  per-frame offset still animates it) and `drawPost` blits at most twice.
+- **`renderSection` draws straight to the stage when alpha >= 0.999.** The
+  offscreen layer only earns its full-frame clear + composite during the two
+  crossfades.
+- **Batch draws by colour.** One path per state/colour instead of one per
+  element: maze cells (850 rounded rects -> ~5 fills), random-walk tracks (140
+  strokes -> 4), Galton pegs (105 arcs -> 1). Same picture.
+- **Cache what is finished.** Curves that will not change again (earlier Taylor
+  partial sums) go into an offscreen canvas keyed by step index.
+- Anything driven by `Math.floor` of a slow quantity must interpolate the
+  remainder, or it steps: streamline particle heads held ~5 frames each at 60
+  fps before the fix.
+
+`tests/test_engine_parity.py` guards the first two statically. Re-measure with
+`tools/bench_tick.py REEL N WxH` — and note this host often sits at load
+80+, so take the minimum of several runs, not one sample.
