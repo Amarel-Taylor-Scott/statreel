@@ -1,0 +1,41 @@
+# statreel
+
+> Deterministic probability-simulation reels: scene + seed → self-contained HTML → social MP4: 8 simulations, 4 themes. Deterministic probability-simulation reels: one scene (or just a scene name) + one seed → one self-contained HTML page → a social-ready MP4.
+
+## Start here
+
+- [README](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/README.md): what it is and how to use it
+
+## On the front page
+
+- [What it makes](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/README.md#what-it-makes): Every reel is: title card → simulation with a live readout → outro card with the final estimate, the analytic truth, and the absolute error.
+- [The architecture (why the video is exact)](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/README.md#the-architecture-why-the-video-is-exact): The simulation runs in Python at generate time. What ships to the browser is a table: sampled paths, running estimates on a log-spaced grid, histograms, and the analytic value the
+- [Scenes without JSON](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/README.md#scenes-without-json): Every simulation ships stock copy, so the fastest path to a video is:
+- [CLI](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/README.md#cli): Themes: lab (warm paper, light), observatory (deep indigo), phosphor (terminal green), neon (violet arcade).
+- [Recording](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/README.md#recording): record.py is vendored and standalone (stdlib + playwright):
+- [Verifying a change](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/README.md#verifying-a-change): Then render stills and look at them. A green suite has coexisted with colliding labels and empty frames in this family of repos more than once.
+
+## Parts
+
+- [statreel/__init__.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/__init__.py): statreel, deterministic probability-simulation reels: HTML in the browser, MP4 for social. File statreel/__init__.py.
+- [palette.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/palette.py): Seeded palette recipes with a hard legibility guarantee. File statreel/palette.py.
+- [prng.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/prng.py): Deterministic PRNG, mulberry32, bit-identical to the JS engine's stream. File statreel/prng.py.
+- [record.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/record.py): Record a statreel reel (or any contract-honoring scene) to social-ready MP4. File statreel/record.py.
+- [render.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/render.py): Spec → one self-contained HTML file. File statreel/render.py.
+- [scene.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/scene.py): Scene model: the input JSON for one statreel, validated thoroughly. File statreel/scene.py.
+- [sim.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/sim.py): The simulations, run in PYTHON at generate time, shipped as tables. File statreel/sim.py.
+- [spec.py](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/statreel/spec.py): Scene + seed + theme → the full deterministic spec the JS engine draws. File statreel/spec.py.
+
+## Data and settings
+
+- [birthday-23.json](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/examples/birthday-23.json): Data file examples/birthday-23.json of statreel. Fields: title, scene, kicker, params, takeaway, cta, source.
+- [buffon-needle.json](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/examples/buffon-needle.json): Data file examples/buffon-needle.json of statreel. Fields: title, scene, kicker, params, takeaway, cta, source.
+- [clt-bimodal.json](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/examples/clt-bimodal.json): Data file examples/clt-bimodal.json of statreel. Fields: title, scene, kicker, params, takeaway, cta, source.
+- [clt-exponential.json](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/examples/clt-exponential.json): Data file examples/clt-exponential.json of statreel. Fields: title, scene, kicker, params, takeaway, cta, source.
+- [galton-bell-curve.json](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/examples/galton-bell-curve.json): Data file examples/galton-bell-curve.json of statreel. Fields: title, scene, kicker, params, takeaway, cta, source.
+- [galton-biased.json](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/examples/galton-biased.json): Data file examples/galton-biased.json of statreel. Fields: title, scene, kicker, params, takeaway, cta, source.
+
+## As data
+
+- [graph/items.jsonl](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/graph/items.jsonl): everything above, one JSON object a line
+- [graph/connections.jsonl](https://github.com/Amarel-Taylor-Scott/statreel/blob/main/graph/connections.jsonl): what belongs to what
